@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
+import AdminAddons from "../../../components/AdminAddons";
 
 type EventItem = {
   id: string;
@@ -1737,6 +1738,16 @@ export default function EventsAdminPage() {
                   />
 
                 </div>
+
+                {/* EK HİZMETLER */}
+                {editingEvent ? (
+                  <AdminAddons eventId={editingEvent.id} />
+                ) : (
+                  <p className="rounded-2xl border border-slate-200 p-5 text-sm text-slate-500">
+                    Ek hizmet eklemek için önce etkinliği kaydedin, sonra
+                    Düzenle ile tekrar açın.
+                  </p>
+                )}
 
               </div>
 
