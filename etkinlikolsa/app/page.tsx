@@ -49,33 +49,19 @@ const categories = [
   "Özel Günler",
 ];
 
-const addons = [
-  {
-    name: "Balon Süslemesi",
-    price: 2000,
-    icon: <PartyPopper size={20} />,
-  },
-  {
-    name: "Catering Menüsü",
-    price: 3500,
-    icon: <Utensils size={20} />,
-  },
-  {
-    name: "Profesyonel Fotoğrafçı",
-    price: 2500,
-    icon: <Camera size={20} />,
-  },
-  {
-    name: "Canlı Müzik",
-    price: 4000,
-    icon: <Music size={20} />,
-  },
-  {
-    name: "Özel Pasta",
-    price: 1500,
-    icon: <Cake size={20} />,
-  },
-];
+// Bilinen hizmet adları için simge; diğerleri varsayılan simgeyi alır.
+const addonIcons: Record<string, JSX.Element> = {
+  "Balon Süslemesi": <PartyPopper size={20} />,
+  "Catering Menüsü": <Utensils size={20} />,
+  "Profesyonel Fotoğrafçı": <Camera size={20} />,
+  "Canlı Müzik": <Music size={20} />,
+  "Özel Pasta": <Cake size={20} />,
+};
+
+type Addon = {
+  name: string;
+  price: number;
+};
 
 function price(value: number) {
   return new Intl.NumberFormat("tr-TR").format(value) + " TL";
@@ -268,6 +254,54 @@ export default function Home() {
 
     return result;
   }, [events, selectedCategory, searchCategory]);
+
+  // Ek hizmetler seçilen etkinliğe göre veritabanından gelir.
+  const [addonData, setAddonData] = useState<{
+    eventId: string;
+    items: Addon[];
+    failed: boolean;
+  }>({ eventId: "", items: [], failed: false });
+
+  const selectedEventId = selectedEvent?.id;
+
+  useEffect(() => {
+    if (!selectedEventId) return;
+
+    let cancelled = false;
+    setAddonData({ eventId: "", items: [], failed: false });
+
+    async function loadAddons(eventId: string) {
+      const { data, error } = await supabase
+        .from("event_addons")
+        .select("name, price")
+        .eq("event_id", eventId)
+        .order("created_at", { ascending: true });
+
+      if (cancelled) return;
+
+      if (error) {
+        console.error("Ek hizmetler yüklenemedi:", error);
+      }
+
+      setAddonData({
+        eventId,
+        items: (data ?? []).map((addon) => ({
+          name: String(addon.name),
+          price: Number(addon.price),
+        })),
+        failed: Boolean(error),
+      });
+    }
+
+    loadAddons(selectedEventId);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEventId]);
+
+  const addonsReady = addonData.eventId === selectedEventId;
+  const addons = addonsReady ? addonData.items : [];
 
   const totalPrice =
     (selectedEvent?.price || 0) +
@@ -1347,6 +1381,20 @@ export default function Home() {
 
                   <div className="mt-5 space-y-3">
 
+                    {!addonsReady && (
+                      <p className="text-sm text-slate-500">
+                        Ek hizmetler yükleniyor...
+                      </p>
+                    )}
+
+                    {addonsReady && addons.length === 0 && (
+                      <p className="text-sm text-slate-500">
+                        {addonData.failed
+                          ? "Ek hizmetler şu anda yüklenemiyor."
+                          : "Bu etkinlik için ek hizmet bulunmuyor."}
+                      </p>
+                    )}
+
                     {addons.map((addon, index) => {
 
                       const active =
@@ -1376,7 +1424,9 @@ export default function Home() {
                               {active ? (
                                 <Check size={19} />
                               ) : (
-                                addon.icon
+                                addonIcons[addon.name] ?? (
+                                  <PartyPopper size={20} />
+                                )
                               )}
                             </div>
 
@@ -1444,7 +1494,7 @@ export default function Home() {
                       <b>{price(selectedEvent.price)}</b>
                     </div>
 
-                    {selectedAddons.map((index) => (
+                    {selectedAddons.map((index) => addons[index] && (
 
                       <div
                         key={index}
