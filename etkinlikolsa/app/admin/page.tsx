@@ -117,6 +117,7 @@ export default function AdminPage() {
         supabase
           .from("reservations")
           .select("customer_price, total_price")
+          .eq("status", "approved")
           .gte(
             "created_at",
             new Date(
